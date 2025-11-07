@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Dashboard - Financial Investigation Tool</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+
+<style>
+:root{ --accent:#00eaff; --glass:rgba(255,255,255,0.06); }
+body{ margin:0; font-family:Inter,system-ui; background:linear-gradient(135deg,#0d1b2a,#1b263b); color:#fff; min-height:100vh }
+nav{ display:flex; justify-content:space-between; align-items:center; padding:12px 20px; background:var(--glass); border-bottom:1px solid rgba(255,255,255,0.06); position:sticky; top:0; z-index:20 }
+.logo{ color:var(--accent); font-weight:700 }
+.nav-links{ display:flex; gap:12px }
+/* Updated to point to notice_generator.html */
+.nav-links a{ color:#fff; text-decoration:none; padding:6px 10px; border-radius:8px }
+.nav-links a:hover, .nav-links a.active{ color:#000; background:linear-gradient(90deg,#6f00ff,var(--accent)) }
+.menu-toggle{ display:none }
+@media(max-width:768px){ .nav-links{ display:none; position:absolute; right:0; top:56px; width:100%; background:rgba(0,0,0,0.85); flex-direction:column } .menu-toggle{ display:block; cursor:pointer } .nav-links.show{ display:flex } }
+
+.container{ max-width:1200px; margin:30px auto; padding:20px; background:var(--glass); border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,0.5) }
+h1{ margin:0 0 6px; color:var(--accent) }
+p.lead{ margin:0 0 16px; color:rgba(255,255,255,0.85) }
+
+.select-ack{ margin:12px 0; }
+select{ padding:8px 12px; border-radius:8px; border:none; background:rgba(255,255,255,0.05); color:#fff; font-weight:600 }
+
+.ack-section{ margin-top:20px; border:1px solid rgba(255,255,255,0.1); border-radius:10px; background:rgba(255,255,255,0.05); padding:12px }
+.ack-section h2{ margin:0 0 10px; font-size:1.1rem; color:#ffaa00 }
+.ack-section .actions{ margin-bottom:8px; display:flex; gap:6px; flex-wrap:wrap }
+
+button{ cursor:pointer; border:none; border-radius:6px; padding:6px 10px; font-weight:600 }
+.btn{ background:linear-gradient(90deg,#6f00ff,var(--accent)); color:#000 }
+.btn.danger{ background:#ff3366; color:#fff }
+.btn.ghost{ background:transparent; color:#fff; border:1px solid rgba(255,255,255,0.3) }
+.btn.small{ padding:4px 8px; font-size:0.85rem }
+
+.table-wrap{ overflow-x:auto; background:rgba(0,0,0,0.25); border-radius:8px; padding:8px; margin-top:8px }
+table{ width:100%; border-collapse:collapse; min-width:700px }
+th,td{ padding:6px 8px; border:1px solid rgba(255,255,255,0.06); text-align:left; color:#fff; font-size:0.85rem }
+th{ background:var(--accent); color:#000; position:sticky; top:0 }
+td[contenteditable="true"]{ background:rgba(255,255,255,0.05); }
+.message{ margin-top:12px; color:#8affb0; font-weight:700; text-align:center }
+
+.cross-ack-section{ margin-top:30px; }
+.pagination{ display:flex; justify-content:center; align-items:center; gap:10px; margin-top:10px }
+.pagination button{ background:var(--glass); color:var(--accent); border:1px solid var(--accent) }
+.pagination button:disabled{ opacity:0.5; cursor:not-allowed }
+.pagination span{ color:#fff; font-weight:600 }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">Financial Investigation Tool</div>
+  <div class="nav-links" id="navLinks">
+    <a href="index.html" class="active">Dashboard</a>
+    <a href="notice_generator.html">Notice Generator</a>     <a href="upload.html">Upload</a>
+    <a href="ifsc_fetcher.html">IFSC Fetcher</a>
+  </div>
+  <div class="menu-toggle" id="menuToggle">☰</div>
+</nav>
+
+<div class="container">
+  <h1>Financial Investigation Dashboard</h1>
+
+  <p class="lead">Select an Acknowledgement to view, edit, and export its data professionally.</p>
+  <div class="select-ack">
+    <label for="ackSelect">Select Acknowledgement:</label>
+    <select id="ackSelect"><option value="">-- Select Ack --</option></select>
+  </div>
+  <div id="ackSection" class="ack-section" style="display:none"></div>
+  <div class="message" id="msg"></div>
+  
+  <hr style="border-color: rgba(255,255,255,0.1); margin: 30px 0;">
+
+  <div class="cross-ack-section">
+    <h2>Cross-Acknowledgement IFSC Map 🏦</h2>
+    <p>Displays **IFSC codes** that appear in multiple acknowledgements.</p>
+    <button class="btn small" onclick="buildIFSCMap(1)">Generate IFSC Map</button>
+    <div id="ifscMapTableContainer" class="table-wrap" style="display:none; margin-top:15px"></div>
+    <div id="ifscPagination" class="pagination" style="display:none;"></div>
+  </div>
+
+  <hr style="border-color: rgba(255,255,255,0.1); margin: 30px 0;">
+
+  <div class="cross-ack-section">
+    <h2>Cross-Acknowledgement Account Map 💳</h2>
+    <p>Displays **Account Numbers** that appear in multiple acknowledgements.</p>
+    <button class="btn small" onclick="buildAccountMap(1)">Generate Account Map</button>
+    <div id="accountMapTableContainer" class="table-wrap" style="display:none; margin-top:15px"></div>
+    <div id="accountPagination" class="pagination" style="display:none;"></div>
+  </div>
+</div>
+
+<script>
+const menuToggle = document.getElementById('menuToggle');
+const navLinks = document.getElementById('navLinks');
+menuToggle.addEventListener('click',()=>navLinks.classList.toggle('show'));
+
+const ackSelect = document.getElementById('ackSelect');
+const ackSection = document.getElementById('ackSection');
+const msg = document.getElementById('msg');
+
+// Containers for IFSC Map
+const ifscMapTableContainer = document.getElementById('ifscMapTableContainer');
+const ifscPagination = document.getElementById('ifscPagination');
+
+// Containers for Account Map
+const accountMapTableContainer = document.getElementById('accountMapTableContainer');
+const accountPagination = document.getElementById('accountPagination');
+
+
+let ackData = {}; 
+let currentAck = null;
+
+// Pagination variables for separate maps
+let ifscMapData = [];
+let ifscCurrentPage = 1;
+
+let accountMapData = [];
+let accountCurrentPage = 1;
+
+const rowsPerPage = 10;
+
+// Helper to find column name (case-insensitive and partial match)
+function findCol(row, cands) {
+  const keys = Object.keys(row);
+  for(const c of cands){ 
+    const k = keys.find(k2 => k2.toLowerCase().includes(c.toLowerCase())); 
+    if(k) return k;
+  } 
+  return null;
+}
+
+function loadAckOptions(){
+  ackSelect.innerHTML = '<option value="">-- Select Ack --</option>';
+  ackData = {};
+  for(let i=0;i<localStorage.length;i++){
+    const key = localStorage.key(i);
+    if(key.startsWith('excelData_')){
+      const ackNo = key.replace('excelData_','');
+      try{
+        const rows = JSON.parse(localStorage.getItem(key));
+        if(Array.isArray(rows)) ackData[ackNo] = rows;
+      }catch(e){ console.error(e); }
+    }
+  }
+  Object.keys(ackData).sort().forEach(ack=>{
+    const opt = document.createElement('option'); opt.value = ack; opt.textContent = ack;
+    ackSelect.appendChild(opt);
+  });
+}
+
+ackSelect.addEventListener('change',()=>{
+  const ackNo = ackSelect.value;
+  if(!ackNo){ ackSection.style.display='none'; return; }
+  currentAck = ackNo;
+  renderAckSection(ackNo);
+});
+
+function renderAckSection(ackNo){
+  const rows = ackData[ackNo];
+  ackSection.style.display = 'block';
+  ackSection.innerHTML = `<h2>Acknowledgement: ${ackNo} (${rows.length} transactions)</h2>`;
+
+  const actionsDiv = document.createElement('div');
+  actionsDiv.className = 'actions';
+  actionsDiv.innerHTML = `
+    <button class="btn small" onclick="addColumn()">+ Add Column</button>
+    <button class="btn small" onclick="addRow()">+ Add Row</button>
+    <button class="btn small" onclick="exportExcel()">Export Excel</button>
+    <button class="btn small" onclick="exportPDF()">Export PDF</button>
+    <button class="btn danger small" onclick="deleteAck()">Delete Ack</button>
+  `;
+  ackSection.appendChild(actionsDiv);
+
+  const tableWrap = document.createElement('div');
+  tableWrap.className = 'table-wrap';
+  const table = document.createElement('table');
+
+  const headers = Object.keys(rows[0] || {});
+  const thead = document.createElement('thead');
+  let headRow = '<tr>';
+  headers.forEach(h=> headRow += `<th>${h} <button class="btn ghost small" onclick="deleteColumn('${h}')">x</button></th>`);
+  headRow += '<th>Row Actions</th></tr>';
+  thead.innerHTML = headRow;
+  table.appendChild(thead);
+
+  const tbody = document.createElement('tbody');
+  rows.forEach((r,rowIdx)=>{
+    let rowHtml = '<tr>';
+    headers.forEach(h=>{
+      rowHtml+=`<td contenteditable="true" oninput="updateCell('${rowIdx}','${h}',this.innerText)">${r[h] ?? ''}</td>`;
+    });
+    rowHtml+=`<td><button class="btn danger small" onclick="deleteRow(${rowIdx})">Delete Row</button></td>`;
+    rowHtml+='</tr>';
+    tbody.innerHTML += rowHtml;
+  });
+  table.appendChild(tbody);
+  tableWrap.appendChild(table);
+  ackSection.appendChild(tableWrap);
+}
+
+// --- CRUD ---
+function updateCell(rowIdx,col,value){
+  const rows = ackData[currentAck];
+  rows[rowIdx][col] = value;
+  saveCurrentAck();
+}
+
+function addColumn(){
+  const colName = prompt("Enter new column name:");
+  if(!colName) return;
+  const rows = ackData[currentAck];
+  rows.forEach(r=>r[colName]='');
+  saveCurrentAck();
+  renderAckSection(currentAck);
+}
+
+function deleteColumn(col){
+  const rows = ackData[currentAck];
+  if(!confirm('Delete column '+col+'?')) return;
+  rows.forEach(r=> delete r[col]);
+  saveCurrentAck();
+  renderAckSection(currentAck);
+}
+
+function addRow(){
+  const rows = ackData[currentAck];
+  const newRow = {};
+  // Base new row on existing headers
+  Object.keys(rows[0] || {}).forEach(h=>{
+    if(h.toLowerCase().includes('ack')) newRow[h] = currentAck;
+    else newRow[h] = '';
+  });
+  rows.push(newRow);
+  saveCurrentAck();
+  renderAckSection(currentAck);
+}
+
+function deleteRow(rowIdx){
+  if(!confirm('Delete row '+(rowIdx+1)+'?')) return;
+  const rows = ackData[currentAck];
+  rows.splice(rowIdx,1);
+  saveCurrentAck();
+  renderAckSection(currentAck);
+}
+
+function deleteAck(){
+  if(!confirm('Delete Ack '+currentAck+'?')) return;
+  localStorage.removeItem('excelData_'+currentAck);
+  delete ackData[currentAck]; 
+  loadAckOptions();
+  ackSection.style.display='none';
+}
+
+function saveCurrentAck(){
+  localStorage.setItem('excelData_'+currentAck, JSON.stringify(ackData[currentAck]));
+}
+
+// --- Export ---
+function exportExcel(){
+  const rows = ackData[currentAck];
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, currentAck);
+  XLSX.writeFile(wb, currentAck+'.xlsx');
+}
+
+function exportPDF(){
+  const rows = ackData[currentAck];
+  
+  if (!rows || rows.length === 0) {
+    alert("No data available for export.");
+    return;
+  }
+  
+  const { jsPDF } = window.jspdf;
+
+  const headers = Object.keys(rows[0] || {});
+  // Ensure all data points are explicitly converted to strings
+  const data = rows.map(r => Object.values(r).map(v => String(v) ?? ''));
+  
+  // Heuristic: If more than 10 columns, use landscape ('l') orientation for more width
+  const orientation = headers.length > 10 ? 'l' : 'p'; 
+  
+  const doc = new jsPDF(orientation,'pt','a4');
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  // Header
+  const headerTextColor = 40; 
+  doc.setFontSize(14);
+  doc.setTextColor(headerTextColor, headerTextColor, headerTextColor);
+  doc.text("Financial Investigation Tool", pageWidth/2, 30, {align:'center'});
+
+  doc.autoTable({
+    head: [headers],
+    body: data,
+    startY: 50,
+    styles:{ fontSize:9 },
+    headStyles:{ fillColor:[0, 128, 255], textColor:255, fontStyle:'bold' },
+    // **FIX: Set overflow to 'visible' so data prints as it is, without wrapping.**
+    bodyStyles:{ textColor:headerTextColor, overflow: 'visible' }, 
+    margin:{ left:20, right:20 },
+    
+    // Add page numbering for multi-page reports
+    didDrawPage: function (hookData) {
+        doc.setFontSize(10);
+        doc.setTextColor(150); // Light gray for footer text
+        doc.text(
+            'Page ' + doc.internal.getNumberOfPages(), 
+            hookData.settings.margin.left, 
+            doc.internal.pageSize.getHeight() - 20
+        );
+    }
+  });
+
+  doc.save(currentAck+'_FinancialInvestigation.pdf');
+}
+
+// --- CORE MAPPING LOGIC (New Feature) ---
+
+/**
+ * Generates the common fields map data for a specific field type.
+ * @param {'IFSC' | 'ACCOUNT'} fieldType - The field to map.
+ * @returns {Array} The filtered and formatted common entries.
+ */
+function generateCommonFieldsMap(fieldType) {
+    const commonFieldsMap = new Map();
+    const isIFSC = fieldType === 'IFSC';
+
+    // Column candidates for flexible matching
+    const colCands = isIFSC ? ['ifsc'] : ['account', 'acno'];
+
+    Object.keys(ackData).forEach(ackNo => {
+        const rows = ackData[ackNo];
+        if (!rows.length) return;
+
+        const firstRow = rows[0];
+        const targetCol = findCol(firstRow, colCands);
+
+        if (!targetCol) return;
+
+        rows.forEach(row => {
+            const value = String(row[targetCol] ?? '').trim();
+            if (value) {
+                const key = `${fieldType}:${value}`;
+                if (!commonFieldsMap.has(key)) {
+                    commonFieldsMap.set(key, new Set());
+                }
+                commonFieldsMap.get(key).add(ackNo);
+            }
+        });
+    });
+
+    // Filter for entries that appear in MULTIPLE Acks
+    return Array.from(commonFieldsMap.entries())
+        .filter(([, acks]) => acks.size > 1) 
+        .map(([key, acks]) => {
+            const parts = key.split(':');
+            const type = parts[0];
+            const value = parts.slice(1).join(':'); 
+            return {
+                'Field Type': type,
+                'Value': value,
+                'Acknowledgements': Array.from(acks).join(', ')
+            };
+        });
+}
+
+/**
+ * Renders the map table and pagination controls.
+ */
+function renderCommonMapPage(page, dataArray, tableContainer, paginationContainer, mapFunctionName) {
+    const totalPages = Math.ceil(dataArray.length / rowsPerPage);
+    let currentPage = Math.min(Math.max(1, page), totalPages);
+
+    const start = (currentPage - 1) * rowsPerPage;
+    const end = start + rowsPerPage;
+    const paginatedData = dataArray.slice(start, end);
+    
+    tableContainer.style.display = 'block';
+
+    if (dataArray.length === 0) {
+        tableContainer.innerHTML = 'No common entries found across multiple Acknowledgements.';
+        paginationContainer.style.display = 'none';
+        msg.textContent = `Found 0 common entries.`;
+        return;
+    }
+
+    const headers = Object.keys(paginatedData[0]);
+    let html = '<table><thead><tr>';
+    headers.forEach(h => html += `<th>${h}</th>`);
+    html += '</tr></thead><tbody>';
+
+    paginatedData.forEach(r => {
+        html += '<tr>';
+        headers.forEach(h => html += `<td>${r[h]}</td>`);
+        html += '</tr>';
+    });
+    html += '</tbody></table>';
+
+    tableContainer.innerHTML = html;
+
+    // Render pagination controls
+    paginationContainer.innerHTML = `
+        <button class="btn small" onclick="${mapFunctionName}(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>Previous</button>
+        <span>Page ${currentPage} of ${totalPages}</span>
+        <button class="btn small" onclick="${mapFunctionName}(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>Next</button>
+    `;
+    paginationContainer.style.display = 'flex';
+
+    // Update global current page for persistence
+    if (mapFunctionName === 'buildIFSCMap') {
+        ifscCurrentPage = currentPage;
+    } else if (mapFunctionName === 'buildAccountMap') {
+        accountCurrentPage = currentPage;
+    }
+
+    // Update general message area
+    msg.textContent = `Found ${dataArray.length} common ${paginatedData[0]['Field Type']} entries.`;
+}
+
+
+// --- IFSC Mapping Function (Public Caller) ---
+function buildIFSCMap(page) {
+    if (page === 1 || ifscMapData.length === 0) { 
+        ifscMapData = generateCommonFieldsMap('IFSC');
+    }
+    renderCommonMapPage(page, ifscMapData, ifscMapTableContainer, ifscPagination, 'buildIFSCMap');
+}
+
+// --- Account Mapping Function (Public Caller) ---
+function buildAccountMap(page) {
+    if (page === 1 || accountMapData.length === 0) { 
+        accountMapData = generateCommonFieldsMap('ACCOUNT');
+    }
+    renderCommonMapPage(page, accountMapData, accountMapTableContainer, accountPagination, 'buildAccountMap');
+}
+
+
+// --- Init ---
+loadAckOptions();
+</script>
+</body>
+</html>

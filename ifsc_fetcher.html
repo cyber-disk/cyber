@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>IFSC Code Contact Fetcher</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.9.3/html2pdf.bundle.min.js"></script>
+
+<style>
+ /* Global Dark Theme Variables */
+ :root { --accent:#00eaff; --glass:rgba(255,255,255,0.06); }
+ * { box-sizing: border-box; }
+
+ /* Dark Background */
+ body {
+ font-family: 'Segoe UI', sans-serif;
+ margin: 0;
+ padding: 0;
+ background: linear-gradient(135deg, #0d1b2a 0%, #1b263b 100%); 
+ color: #fff;
+ min-height: 100vh;
+ }
+ 
+ /* Navigation Bar */
+ nav{ display:flex; justify-content:space-between; align-items:center; padding:12px 20px; background:var(--glass); border-bottom:1px solid rgba(255,255,255,0.06); position:sticky; top:0; z-index:20 }
+ .logo{ color:var(--accent); font-weight:700 }
+ .nav-links{ display:flex; gap:12px }
+ .nav-links a{ color:#fff; text-decoration:none; padding:6px 10px; border-radius:8px }
+ .nav-links a:hover, .nav-links a.active{ color:#000; background:linear-gradient(90deg,#6f00ff,var(--accent)) }
+ .menu-toggle{ display:none; cursor:pointer; font-size:1.5rem; padding:0 5px; }
+
+ /* Content Container - Adapted for Dark Theme */
+ .container {
+ max-width: 900px;
+ margin: 50px auto;
+ background: rgba(0, 0, 0, 0.2);
+ padding: 30px;
+ border-radius: 12px;
+ box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+ }
+
+ h1 {
+ text-align: center;
+ margin-bottom: 20px;
+ color: var(--accent);
+ }
+
+ /* Input/Textarea - Adapted for Dark Theme */
+ textarea, input {
+ width: 100%;
+ padding: 12px;
+ font-size: 16px;
+ border: 1px solid rgba(255, 255, 255, 0.2);
+ border-radius: 8px;
+ margin-top: 10px;
+ background: rgba(0, 0, 0, 0.3);
+ color: #fff;
+ }
+
+ textarea {
+ height: 120px;
+ resize: vertical;
+ }
+
+ textarea:focus, input:focus {
+ border-color: var(--accent);
+ box-shadow: 0 0 5px rgba(0, 234, 255, 0.6);
+ outline: none;
+ }
+
+ .btn-group {
+ display: flex;
+ flex-wrap: wrap;
+ justify-content: center;
+ gap: 10px;
+ margin-top: 15px;
+ }
+
+ /* Buttons - Adapted for Dark Theme */
+ button {
+ padding: 10px 18px;
+ font-size: 15px;
+ background: linear-gradient(90deg, #6f00ff, var(--accent));
+ color: #000;
+ border: none;
+ border-radius: 6px;
+ cursor: pointer;
+ font-weight: 600;
+ transition: 0.3s ease;
+ }
+
+ button:hover {
+ background-color: var(--accent);
+ box-shadow: 0 0 10px rgba(0, 234, 255, 0.4);
+ color: #000;
+ }
+
+ .scrollable {
+ max-height: 400px;
+ overflow-y: auto;
+ margin-top: 25px;
+ }
+
+ /* Table - Adapted for Dark Theme */
+ table {
+ width: 100%;
+ border-collapse: collapse;
+ background: rgba(255, 255, 255, 0.05);
+ border-radius: 10px;
+ overflow: hidden;
+ box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+ }
+
+ th, td {
+ padding: 12px 15px;
+ text-align: left;
+ color: #fff;
+ border: 1px solid rgba(255, 255, 255, 0.1);
+ }
+
+ th {
+ background-color: var(--accent);
+ color: #000;
+ position: sticky;
+ top: 0;
+ z-index: 2;
+ }
+
+ tr:nth-child(even) {
+ background-color: rgba(0, 0, 0, 0.1);
+ }
+
+ tr:hover {
+ background-color: rgba(0, 0, 0, 0.3);
+ }
+
+ .message {
+ text-align: center;
+ margin-top: 20px;
+ font-weight: bold;
+ color: var(--accent);
+ display: none;
+ }
+
+ /* Search box styles */
+ #searchInput {
+ margin-top: 20px;
+ padding: 10px 12px;
+ font-size: 16px;
+ border: 1px solid rgba(255, 255, 255, 0.2);
+ border-radius: 8px;
+ width: 100%;
+ background: rgba(0, 0, 0, 0.3);
+ color: #fff;
+ }
+ #searchInput:focus {
+ border-color: var(--accent);
+ box-shadow: 0 0 5px rgba(0, 234, 255, 0.6);
+ outline: none;
+ }
+
+ /* Media Queries */
+ @media (max-width: 768px) {
+ .btn-group {
+  flex-direction: column;
+ }
+ .nav-links{ 
+  display:none; 
+  position:absolute; 
+  right:0; 
+  top:56px; 
+  width:100%; 
+  background:rgba(0,0,0,0.85); 
+  flex-direction:column;
+  padding: 10px 0;
+ } 
+ .menu-toggle{ display:block } 
+ .nav-links.show{ display:flex } 
+ }
+</style>
+</head>
+<body>
+
+<nav>
+ <div class="logo">Financial Investigation Tool</div>
+ <div class="nav-links" id="navLinks">
+ <a href="index.html">Dashboard</a>
+ <a href="upload.html">Upload</a>
+ <a href="ifsc_fetcher.html" class="active">IFSC Fetcher</a>
+ </div>
+ <div class="menu-toggle" id="menuToggle">☰</div>
+</nav>
+
+<div class="container">
+ <h1>Bank Contact Details by IFSC Codes</h1>
+
+ <textarea id="ifscInput" placeholder="Enter multiple IFSC codes (comma, space, or newline separated)..."></textarea>
+ <input type="text" id="ackNumber" placeholder="Enter Acknowledgement Number (optional)">
+
+ <div class="btn-group">
+ <button onclick="fetchIFSCDetails()">Get Contact Details</button>
+ <button onclick="exportToExcel()">Export to Excel</button>
+ <button onclick="exportToPDF()">Export to PDF</button>
+ <button onclick="exportToText()">Export to TXT</button>
+ </div>
+
+  <input type="text" id="searchInput" placeholder="Search results..." onkeyup="filterTable()" style="display:none;" />
+
+ <div id="result" class="scrollable"></div>
+ <div id="successMessage" class="message">✅ File exported successfully and inputs cleared!</div>
+</div>
+
+<script>
+ // Mobile menu toggle logic
+ const menuToggle = document.getElementById('menuToggle');
+ const navLinks = document.getElementById('navLinks');
+ menuToggle.addEventListener('click',()=>navLinks.classList.toggle('show'));
+
+ let globalData = [];
+
+ async function fetchIFSCDetails() {
+ document.getElementById("successMessage").style.display = "none";
+ const input = document.getElementById('ifscInput').value;
+ const ifscCodes = input
+  .split(/[\s,]+/)
+  .map(code => code.trim().toUpperCase())
+  .filter(code => code.length > 0);
+
+ if (ifscCodes.length === 0) {
+  alert("Please enter at least one valid IFSC code.");
+  return;
+ }
+
+ const results = [];
+
+ for (let code of ifscCodes) {
+  try {
+  const response = await fetch(`https://ifsc.razorpay.com/${code}`);
+  if (!response.ok) throw new Error('Invalid IFSC');
+  const data = await response.json();
+  results.push({
+   IFSC: data.IFSC,
+   Bank: data.BANK,
+   Branch: data.BRANCH,
+   Address: data.ADDRESS,
+   Contact: data.CONTACT || 'N/A',
+   City: data.CITY
+  });
+  } catch (error) {
+  results.push({
+   IFSC: code,
+   Bank: 'Invalid IFSC',
+   Branch: '-',
+   Address: '-',
+   Contact: '-',
+   City: '-'
+  });
+  }
+ }
+
+ globalData = results;
+ renderTable(results);
+
+ // Show the search input now that results exist
+ document.getElementById('searchInput').style.display = 'block';
+ document.getElementById('searchInput').value = '';
+ }
+
+ function renderTable(data) {
+ if (data.length === 0) return;
+
+ let table = `<table id="dataTable">
+  <thead>
+  <tr>
+   <th>IFSC</th>
+   <th>Bank</th>
+   <th>Branch</th>
+   <th>Address</th>
+   <th>Contact</th>
+   <th>City</th>
+  </tr>
+  </thead>
+  <tbody>`;
+
+ for (let row of data) {
+  table += `<tr>
+  <td>${row.IFSC}</td>
+  <td>${row.Bank}</td>
+  <td>${row.Branch}</td>
+  <td>${row.Address}</td>
+  <td>${row.Contact}</td>
+  <td>${row.City}</td>
+  </tr>`;
+ }
+
+ table += `</tbody></table>`;
+ document.getElementById('result').innerHTML = table;
+ }
+
+ function filterTable() {
+ const input = document.getElementById('searchInput');
+ const filter = input.value.toUpperCase();
+ const table = document.getElementById("dataTable");
+ if (!table) return;
+
+ const tr = table.getElementsByTagName("tr");
+ // Start from 1 to skip header row
+ for (let i = 1; i < tr.length; i++) {
+  const tds = tr[i].getElementsByTagName("td");
+  let rowContainsFilter = false;
+  for(let j = 0; j < tds.length; j++) {
+  const td = tds[j];
+  if (td && td.textContent.toUpperCase().indexOf(filter) > -1) {
+   rowContainsFilter = true;
+   break;
+  }
+  }
+  tr[i].style.display = rowContainsFilter ? "" : "none";
+ }
+ }
+
+ function generateFileName(prefix, ext) {
+ const ack = document.getElementById('ackNumber').value.trim();
+ const now = new Date();
+ const dateStr = now.toISOString().slice(0, 19).replace(/:/g, "-").replace("T", "_");
+ return `${prefix}${ack ? "_" + ack : ""}_${dateStr}.${ext}`;
+ }
+
+ function showSuccess() {
+ const msg = document.getElementById("successMessage");
+ msg.style.display = "block";
+ setTimeout(() => msg.style.display = "none", 5000);
+ }
+
+ function clearInputs() {
+ document.getElementById("ifscInput").value = "";
+ document.getElementById("ackNumber").value = "";
+ document.getElementById("result").innerHTML = "";
+ document.getElementById('searchInput').style.display = "none";
+ document.getElementById('searchInput').value = "";
+ globalData = [];
+ }
+
+ function exportToExcel() {
+ if (globalData.length === 0) return alert("No data to export.");
+ const worksheet = XLSX.utils.json_to_sheet(globalData);
+ const workbook = XLSX.utils.book_new();
+ XLSX.utils.book_append_sheet(workbook, worksheet, "IFSC Data");
+ const fileName = generateFileName("IFSC_Details", "xlsx");
+ XLSX.writeFile(workbook, fileName);
+ showSuccess();
+ clearInputs();
+ }
+
+ function exportToPDF() {
+ const element = document.getElementById('dataTable');
+ if (!element) return alert("No data to export.");
+ const fileName = generateFileName("IFSC_Details", "pdf");
+
+ const opt = {
+  margin: 0.5,
+  filename: fileName,
+  image: { type: 'jpeg', quality: 0.98 },
+  html2canvas: { scale: 2 },
+  jsPDF: { unit: 'in', format: 'letter', orientation: 'landscape' }
+ };
+ html2pdf().from(element).set(opt).save().then(() => {
+  showSuccess();
+  clearInputs();
+ });
+ }
+
+ function exportToText() {
+ if (globalData.length === 0) return alert("No data to export.");
+ const fileName = generateFileName("IFSC_Details", "txt");
+
+ let text = "IFSC\tBank\tBranch\tAddress\tContact\tCity\n";
+ globalData.forEach(row => {
+  text += `${row.IFSC}\t${row.Bank}\t${row.Branch}\t${row.Address}\t${row.Contact}\t${row.City}\n`;
+ });
+
+ const blob = new Blob([text], { type: "text/plain" });
+ const url = URL.createObjectURL(blob);
+
+ const a = document.createElement("a");
+ a.href = url;
+ a.download = fileName;
+ document.body.appendChild(a);
+ a.click();
+ document.body.removeChild(a);
+
+ showSuccess();
+ clearInputs();
+ }
+</script>
+
+</body>
+</html>

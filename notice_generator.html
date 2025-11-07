@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Police Notice Generator 👮‍♂️</title>
+    
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        /* General Styling */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            background-color: #e3f2fd; /* Light Blue Background */
+            color: #1a237e; /* Deep Blue Text */
+            transition: background-color 0.5s;
+        }
+        
+        /* New Nav Styling for consistency */
+        nav { 
+            display: flex; justify-content: space-between; align-items: center; 
+            padding: 12px 20px; 
+            background: rgba(0,0,0,0.85); /* Dark background for contrast */
+            border-bottom: 1px solid rgba(255,255,255,0.06); 
+            position: sticky; top: 0; z-index: 20; 
+        }
+        .logo { color: #00eaff; font-weight: 700; }
+        .nav-links { display: flex; gap: 12px; }
+        .nav-links a { color: #fff; text-decoration: none; padding: 6px 10px; border-radius: 8px; }
+        .nav-links a:hover, .nav-links a.active { color: #000; background: linear-gradient(90deg, #6f00ff, #00eaff); }
+        .menu-toggle { display: none; }
+        @media(max-width:768px){ .nav-links{ display:none; position:absolute; right:0; top:56px; width:100%; background:rgba(0,0,0,0.85); flex-direction:column } .menu-toggle{ display:block; cursor:pointer } .nav-links.show{ display:flex } }
+
+
+        .container {
+            max-width: 1200px;
+            margin: 40px auto;
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+            border-top: 5px solid #004d40;
+        }
+        h1 {
+            color: #004d40;
+            border-bottom: 2px solid #b2dfdb;
+            padding-bottom: 15px;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.2em;
+        }
+
+        /* --- Index Page Styling (kept for internal use) --- */
+        #index-page {
+            text-align: center;
+            padding: 100px 20px;
+            min-height: 80vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        #index-page h2 {
+            font-size: 3em;
+            color: #004d40;
+            margin-bottom: 10px;
+        }
+        #index-page p {
+            font-size: 1.2em;
+            color: #546e7a;
+            margin-bottom: 40px;
+        }
+        #startButton {
+            padding: 15px 35px;
+            font-size: 1.2em;
+            background-color: #004d40;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            transition: background-color 0.3s, transform 0.2s;
+        }
+        #startButton:hover {
+            background-color: #00251a;
+            transform: translateY(-2px);
+        }
+
+        /* Input Control Styling */
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            padding: 20px;
+            border: 1px solid #c8e6c9;
+            background-color: #f1f8e9; /* Lighter Green Background */
+            border-radius: 8px;
+            margin-bottom: 30px;
+        }
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #388e3c; /* Green label text */
+        }
+        .input-group input[type="text"], .input-group input[type="file"] {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #a5d6a7;
+            border-radius: 6px;
+            box-sizing: border-box;
+            background-color: #ffffff;
+            font-size: 1em;
+        }
+        
+        /* Dropdown/Button Styling */
+        .buttons-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            margin-top: 20px;
+            padding: 10px 0;
+            flex-wrap: wrap;
+        }
+        .action-buttons, .dropdown-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.3s, transform 0.2s;
+            font-size: 0.95em;
+        }
+        #generateBtn {
+            background-color: #004d40;
+            color: white;
+        }
+        #generateBtn:hover {
+            background-color: #00251a;
+            transform: translateY(-1px);
+        }
+        
+        /* Dropdown specific styles */
+        .dropdown {
+            position: relative;
+            display: inline-block;
+        }
+        .dropdown-content {
+            display: none;
+            position: absolute;
+            background-color: #ffffff;
+            min-width: 250px;
+            box-shadow: 0px 8px 16px 0px rgba(0,0,0,0.2);
+            z-index: 100;
+            border-radius: 4px;
+            padding: 5px 0;
+            max-height: 400px;
+            overflow-y: auto;
+            right: 0; /* Align dropdown to the right */
+        }
+        .dropdown-content button {
+            color: #333;
+            padding: 10px 16px;
+            display: block;
+            width: 100%;
+            text-align: left;
+            background-color: transparent;
+            font-size: 0.9em;
+        }
+        .dropdown-content button:hover {
+            background-color: #e0f2f1;
+            color: #004d40;
+        }
+        .dropdown:hover .dropdown-content {
+            display: block;
+        }
+        #exportNoticeDropdown, #showNoticeDropdown {
+            background-color: #00897b;
+            color: white;
+        }
+        #exportNoticeDropdown:hover, #showNoticeDropdown:hover {
+            background-color: #00695c;
+            transform: translateY(-1px);
+        }
+
+        /* Back Button Style */
+        #backToStartBtn {
+            background-color: #f44336;
+            color: white;
+        }
+        #backToStartBtn:hover {
+            background-color: #d32f2f;
+            transform: translateY(-1px);
+        }
+
+        /* Status Message */
+        #statusMessage {
+            margin-top: 20px;
+            font-weight: bold;
+            padding: 10px;
+            border-radius: 4px;
+            background-color: #ffebee;
+            color: #c62828;
+            border: 1px solid #ef9a9a;
+        }
+        
+        /* Notice Output Styling */
+        #output {
+            margin-top: 30px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        /* --- A4 Size Simulation for Notice Preview --- */
+        .notice {
+            width: 210mm; 
+            min-height: 297mm; 
+            margin: 30px auto; 
+            padding: 15mm; 
+            border: 1px solid #000; 
+            box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3), 0 0 10px rgba(0, 0, 0, 0.1); 
+            background-color: #ffffff;
+            page-break-after: always;
+            box-sizing: border-box; 
+            border-radius: 2px;
+            font-size: 0.8em; 
+            display: block; 
+        }
+        .notice.hidden {
+            display: none;
+        }
+        
+        /* Editable Content Area */
+        .editable-content {
+            min-height: 500px; 
+            padding: 5px;
+            border: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+        .editable-content:focus {
+            border-color: #4CAF50;
+            outline: none;
+        }
+
+        /* --- LOGO/HEADER STYLING --- */
+        .notice-header-container { 
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #ccc;
+            padding-bottom: 10px;
+        }
+        .notice-header-container img {
+            height: 70px;
+            width: auto;
+            object-fit: contain;
+        }
+        /* Header word-wrap (Comma break logic handled by JS and white-space: pre-line) */
+        .header-text {
+            text-align: center;
+            flex-grow: 1;
+            font-weight: bold;
+            font-size: 1.3em; 
+            color: #004d40;
+            
+            word-wrap: break-word; 
+            overflow-wrap: break-word; 
+            padding: 0 5px; 
+            white-space: pre-line; 
+        }
+        
+        /* PDF BREAK FIXES */
+        #note-start {
+            page-break-before: always !important;
+        }
+        .notice-body tr {
+            page-break-inside: avoid !important;
+        }
+        .notice-footer {
+            margin-top: 30px;
+            display: flex; 
+            justify-content: space-between; 
+            align-items: flex-end; 
+            font-weight: bold;
+            font-size: 1em;
+            page-break-inside: avoid !important;
+        }
+        .notice-body ul, .notice-body p {
+            page-break-inside: avoid !important;
+        }
+
+        /* Standard Content Styling */
+        .notice-body table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+            table-layout: fixed;
+        }
+        .notice-body th, .notice-body td {
+            border: 1px solid #333;
+            padding: 5px; 
+            text-align: left;
+            font-size: 1em;
+        }
+        .notice-body th {
+            background-color: #f2f2f2;
+        }
+        .footer-left {
+            text-align: left;
+            flex-grow: 1;
+        }
+        /* Footer word-wrap (Comma break logic handled by JS and white-space: pre-line) */
+        .footer-right {
+            text-align: right;
+            min-width: 50%; 
+            word-wrap: break-word; 
+            overflow-wrap: break-word; 
+        }
+    </style>
+</head>
+<body>
+
+<nav>
+    <div class="logo">Police Notice Generator</div>
+    <div class="nav-links" id="navLinksTool">
+        <a href="index.html">Dashboard</a>
+        <a href="notice_generator.html" class="active">Notice Generator</a>
+        <a href="upload.html">Upload</a>
+        <a href="ifsc_fetcher.html">IFSC Fetcher</a>
+    </div>
+    <div class="menu-toggle" id="menuToggleTool">☰</div>
+</nav>
+
+
+<div id="index-page">
+    <div class="container" style="max-width: 800px; border-top: 5px solid #004d40;">
+        <h2>🚨 પોલીસ નોટિસ જનરેશન ટૂલ 🚨</h2>
+        <p>Excel ફાઇલ અપલોડ કરીને બહુવિધ બેંકો માટે સેક્શન 94 BNSS, 2023 હેઠળની નોટિસ ઝડપથી જનરેટ અને PDF માં એક્સપોર્ટ કરો.</p>
+        <button id="startButton">Start Generation Tool</button>
+    </div>
+</div>
+
+<div class="container" id="main-tool" style="display: none;">
+    <h1>Police Notice Generation Tool (PDF Export Only)</h1>
+
+    <div class="controls">
+        <div class="input-group">
+            <label for="excelFile">Upload Excel File (required) 📄</label>
+            <input type="file" id="excelFile" accept=".xlsx, .xls">
+        </div>
+        <div class="input-group">
+            <label for="officerName">Investigation Officer Name</label>
+            <input type="text" id="officerName" placeholder="e.g., Mr. A.B. Sharma, PI">
+        </div>
+        <div class="input-group">
+            <label for="policeStation">Police Station Name & Location</label>
+            <input type="text" id="policeStation" placeholder="e.g., Cyber Crime PS, Gandhinagar">
+        </div>
+
+        <div class="input-group">
+            <label for="caseNumber">Criminal Case Number</label>
+            <input type="text" id="caseNumber" placeholder="e.g., CR/123/2025">
+        </div>
+
+        <div class="input-group">
+            <label for="fraudAmount">Total Fraud Amount (Rupees)</label>
+            <input type="text" id="fraudAmount" placeholder="e.g., 5,00,000">
+        </div>
+        <div class="input-group">
+            <label for="officerEmail">Officer's Email ID</label>
+            <input type="text" id="officerEmail" placeholder="e.g., abc2gmail.com">
+        </div>
+    </div>
+    
+    <div class="buttons-bar">
+        <button id="backToStartBtn">⬅️ Back to Start</button>
+
+        <div class="action-buttons">
+            <button id="generateBtn">Generate Notices</button>
+            
+            <div class="dropdown-group">
+                <div class="dropdown" id="showOptions" style="display: none;">
+                    <button id="showNoticeDropdown" class="dropbtn">Show Notices 👁️</button>
+                    <div class="dropdown-content" id="showNoticeContent">
+                        </div>
+                </div>
+
+                <div class="dropdown" id="exportOptions" style="display: none;">
+                    <button id="exportNoticeDropdown" class="dropbtn">Export Notices 👇</button>
+                    <div class="dropdown-content">
+                        <button id="exportAllPdfBtn">Export All Notices (One PDF)</button>
+                        <button id="exportSelectedPdfBtn">Export Selected Notice (Visible) as PDF</button>
+                        <button id="exportBankPdfBtn">Export Bank-wise PDFs (ACK No. & Date)</button>
+                        <button id="exportSeparatePdfBtn">Export Separate PDFs (ACK No. & Date)</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="statusMessage" style="margin-top: 20px;"></div>
+
+    <div id="output">
+        <h2 style="color: #4CAF50; text-align: center;">Click "Generate Notices" to see the notices below.</h2>
+    </div>
+</div>
+
+<script>
+    // New Toggle for Tool Nav
+    const menuToggleTool = document.getElementById('menuToggleTool');
+    const navLinksTool = document.getElementById('navLinksTool');
+    menuToggleTool.addEventListener('click',()=>navLinksTool.classList.toggle('show'));
+
+    // --- DOM Elements ---
+    const indexPage = document.getElementById('index-page');
+    const mainTool = document.getElementById('main-tool');
+    const startButton = document.getElementById('startButton');
+    const backToStartBtn = document.getElementById('backToStartBtn');
+    
+    const officerNameInput = document.getElementById('officerName');
+    const policeStationInput = document.getElementById('policeStation');
+    const caseNumberInput = document.getElementById('caseNumber');
+    const fraudAmountInput = document.getElementById('fraudAmount');
+    const officerEmailInput = document.getElementById('officerEmail');
+    const excelFileInput = document.getElementById('excelFile');
+    const generateBtn = document.getElementById('generateBtn');
+    const outputDiv = document.getElementById('output');
+    const statusMessage = document.getElementById('statusMessage');
+    const exportOptionsDiv = document.getElementById('exportOptions');
+    const showOptionsDiv = document.getElementById('showOptions');
+    const showNoticeContent = document.getElementById('showNoticeContent');
+    
+    let groupedNotices = {}; 
+
+    // 🚨 લોગોનો પાથ અહીં છે 🚨
+    const LOCAL_LOGO_PATH = 'Police_Logo.png'; 
+    let logoDataUrl = LOCAL_LOGO_PATH;
+    
+    // --- Navigation Logic ---
+    startButton.addEventListener('click', () => {
+        indexPage.style.display = 'none';
+        mainTool.style.display = 'block';
+    });
+
+    backToStartBtn.addEventListener('click', () => {
+        mainTool.style.display = 'none';
+        indexPage.style.display = 'flex'; // Use flex to re-center content
+        
+        // Reset state on going back
+        outputDiv.innerHTML = '<h2 style="color: #4CAF50; text-align: center;">Click "Generate Notices" to see the notices below.</h2>';
+        statusMessage.textContent = '';
+        exportOptionsDiv.style.display = 'none';
+        showOptionsDiv.style.display = 'none';
+        groupedNotices = {};
+        excelFileInput.value = ''; // Clear file input
+    });
+
+    // --- HELPER FUNCTION FOR DATE ---
+    function getFormattedDate() {
+        const date = new Date();
+        const year = date.getFullYear();
+        const month = (date.getMonth() + 1).toString().padStart(2, '0');
+        const day = date.getDate().toString().padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+
+    // --- Bank Wise Show Logic ---
+
+    function setupBankDropdown(banks) {
+        showNoticeContent.innerHTML = '';
+        
+        const showAllBtn = document.createElement('button');
+        showAllBtn.textContent = 'Show All Notices';
+        showAllBtn.onclick = () => showNotice('all');
+        showNoticeContent.appendChild(showAllBtn);
+        
+        const hr = document.createElement('hr');
+        showNoticeContent.appendChild(hr);
+
+        banks.forEach((bankName, index) => {
+            const btn = document.createElement('button');
+            btn.textContent = bankName;
+            const elementIdPrefix = `notice-${bankName.replace(/ /g, '-')}`; 
+            
+            btn.onclick = () => showNotice(elementIdPrefix + '-' + (index + 1)); 
+            showNoticeContent.appendChild(btn);
+        });
+
+        showOptionsDiv.style.display = 'inline-block';
+    }
+
+    function showNotice(targetId) {
+        const notices = outputDiv.querySelectorAll('.notice');
+        
+        notices.forEach(notice => {
+            if (targetId === 'all') {
+                notice.classList.remove('hidden');
+            } else if (notice.id.startsWith(targetId)) { // Use startsWith to match bank name prefix
+                notice.classList.remove('hidden');
+                notice.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } else {
+                notice.classList.add('hidden');
+            }
+        });
+
+        if (targetId !== 'all') {
+            const parts = targetId.split('-');
+            // Reconstruct bank name in case it has multiple words separated by '-'
+            const bankName = parts.slice(1, -1).join(' ') || 'Selected'; 
+            statusMessage.innerHTML = `Showing only the notice for ${bankName}.` ;
+        } else {
+            statusMessage.innerHTML = `Showing all generated notices.`;
+        }
+    }
+
+    // --- Core Logic: Excel Parsing and Notice Generation ---
+    generateBtn.addEventListener('click', () => {
+        statusMessage.innerHTML = '';
+        if (!excelFileInput.files.length) {
+            statusMessage.innerHTML = '🚨 Please upload an Excel file to proceed.';
+            return;
+        }
+        
+        const officerName = officerNameInput.value.trim();
+        const policeStation = policeStationInput.value.trim();
+        const caseNumber = caseNumberInput.value.trim();
+        const fraudAmount = fraudAmountInput.value.trim();
+        const officerEmail = officerEmailInput.value.trim();
+
+        if (!officerName || !policeStation || !caseNumber || !fraudAmount || !officerEmail) {
+            statusMessage.innerHTML = '🚨 Please fill in all officer, case, and fraud details before generating.';
+            return;
+        }
+
+        const file = excelFileInput.files[0];
+        const reader = new FileReader();
+
+        reader.onload = function(e) {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const sheetName = workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[sheetName];
+            
+            const json = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+            
+            if (json.length < 2) {
+                statusMessage.innerHTML = '🚨 Excel file is empty or missing data.';
+                return;
+            }
+
+            const headers = json[0];
+            const dataRows = json.slice(1);
+
+            const columnMap = {
+                'Acknowledgement No.': 'Acknowledgement No.',
+                'Account No./ (Wallet /PG/PA) Id': 'Account No./ (Wallet /PG/PA) Id',
+                'Transaction Id / UTR Number': 'Transaction Id / UTR Number',
+                'Bank/FIs': 'Bank/FIs',
+                'Layer': 'Layer',
+                'Account No': 'Account No',
+                'Ifsc Code': 'Ifsc Code',
+                'Transaction Date': 'Transaction Date',
+                'Transaction ID / UTR Number2': 'Transaction ID / UTR Number2',
+                'Transaction Amount': 'Transaction Amount',
+                'Disputed Amount': 'Disputed Amount',
+                'Reference No': 'Reference No',
+                'Remarks': 'Remarks',
+            };
+
+            const columnIndex = {};
+            for (const key in columnMap) {
+                const headerIndex = headers.findIndex(h => h && h.toString().trim() === key);
+                columnIndex[key] = headerIndex;
+            }
+            
+            if (columnIndex['Bank/FIs'] === -1) {
+                statusMessage.innerHTML = '🚨 Error: The column "Bank/FIs" was not found in your Excel file. Please ensure the header matches exactly.';
+                return;
+            }
+
+            groupedNotices = {};
+            dataRows.forEach((row, index) => {
+                if (row.length === 0) return; 
+
+                const bankName = row[columnIndex['Bank/FIs']];
+                
+                if (!bankName || bankName.toString().trim() === '') return; 
+
+                const cleanBankName = bankName.toString().trim();
+                
+                const transaction = {};
+                for (const key in columnIndex) {
+                    if (columnIndex[key] !== -1) {
+                        let value = row[columnIndex[key]];
+                        if (typeof value === 'number' && key === 'Transaction Date') {
+                            const date = new Date(Date.UTC(0, 0, value - 1));
+                            transaction[key] = date.toLocaleDateString('en-GB');
+                        } else {
+                            transaction[key] = value || ''; 
+                        }
+                    }
+                }
+                
+                if (!groupedNotices[cleanBankName]) {
+                    groupedNotices[cleanBankName] = [];
+                }
+                groupedNotices[cleanBankName].push(transaction);
+            });
+            
+            renderNotices(groupedNotices, officerName, policeStation, caseNumber, fraudAmount, officerEmail);
+        };
+
+        reader.onerror = (error) => {
+            statusMessage.innerHTML = `🚨 Error reading file: ${error}`;
+        };
+
+        reader.readAsArrayBuffer(file);
+    });
+
+    function renderNotices(groupedData, officerName, policeStation, caseNumber, fraudAmount, officerEmail) {
+        outputDiv.innerHTML = '';
+        const banks = Object.keys(groupedData);
+
+        if (banks.length === 0) {
+            statusMessage.innerHTML = '🚨 No valid bank data found in the Excel file. Check your "Bank/FIs" column.';
+            exportOptionsDiv.style.display = 'none';
+            showOptionsDiv.style.display = 'none';
+            return;
+        }
+
+        exportOptionsDiv.style.display = 'inline-block';
+        setupBankDropdown(banks);
+
+        banks.forEach((bankName, index) => {
+            const transactions = groupedData[bankName];
+            const noticeHtml = generateNoticeHtml(
+                bankName,
+                transactions,
+                officerName,
+                policeStation,
+                caseNumber, 
+                fraudAmount,
+                officerEmail,
+                index + 1,
+                logoDataUrl 
+            );
+            outputDiv.innerHTML += noticeHtml;
+        });
+
+        statusMessage.innerHTML = `✅ ${banks.length} notices generated successfully. Scroll down to review, edit, and export as PDF.`;
+    }
+
+    function generateNoticeHtml(bankName, transactions, officerName, policeStation, caseNumber, fraudAmount, officerEmail, noticeNumber, logoUrl) {
+        
+        // Date in full format for the notice body
+        const noticeDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+        
+        const logoImgTag = `<img src="${logoUrl}" alt="Police Logo">`;
+        
+        let tableRows = '';
+        transactions.forEach((t, i) => {
+            const transAmt = (t['Transaction Amount'] || 'N/A').toString().replace(/,/g, ''); 
+            const accountID = t['Account No./ (Wallet /PG/PA) Id'] || t['Account No'] || 'N/A';
+            const utrID = t['Transaction Id / UTR Number'] || t['Transaction ID / UTR Number2'] || 'N/A';
+
+            tableRows += `
+                <tr>
+                    <td>${i + 1}</td>
+                    <td>${t['Acknowledgement No.'] || 'N/A'}</td>
+                    <td>${accountID}</td>
+                    <td>${utrID}</td>
+                    <td>${t['Transaction Date'] || 'N/A'}</td>
+                    <td>${transAmt}</td>
+                </tr>
+            `;
+        });
+
+        // * LOGIC FOR HEADER COMMA TO LINE BREAK (Kept as before) *
+        const headerCommaIndex = policeStation.indexOf(',');
+        let formattedPoliceStationHeader = policeStation.toUpperCase();
+        
+        if (headerCommaIndex !== -1) {
+            formattedPoliceStationHeader = 
+                policeStation.substring(0, headerCommaIndex + 1).toUpperCase() + 
+                '<br>' + 
+                policeStation.substring(headerCommaIndex + 1).trim().toUpperCase();
+        }
+        // * LOGIC FOR HEADER COMMA TO LINE BREAK END *
+        
+        // * LOGIC FOR FOOTER COMMA TO LINE BREAK AND PARENTHESES REMOVAL *
+        const footerCommaIndex = policeStation.indexOf(',');
+        let formattedPoliceStationFooter = policeStation; 
+        
+        if (footerCommaIndex !== -1) {
+            // Replace the first comma with a <br> tag
+            formattedPoliceStationFooter = 
+                policeStation.substring(0, footerCommaIndex + 1) + 
+                '<br>' + 
+                policeStation.substring(footerCommaIndex + 1).trim();
+        }
+        // * LOGIC FOR FOOTER COMMA TO LINE BREAK END *
+        
+        // * LOGIC FOR REF. NO. LINE: Extract only the part before the comma *
+        let refPoliceStationName = policeStation;
+        const refCommaIndex = policeStation.indexOf(',');
+        
+        if (refCommaIndex !== -1) {
+            // Only keep the text BEFORE the first comma
+            refPoliceStationName = policeStation.substring(0, refCommaIndex).trim();
+        }
+        // * REF. NO. LOGIC END *
+
+
+        const requiredInfoList = `
+            <li>Complete Account Opening Form (AOF) and KYC documents.</li>
+            <li>Account Statement from Account opening date to till date.</li>
+            <li>Provide A/C linked Aadhar, PAN, and Mobile Number.</li>
+            <li>ATM/Credit card number related to the account. Provide the delivery address of the ATM /Credit Card.</li>
+            <li>Has the a/c holder any Cheque Book or Internet Banking? If yes, then provide details.</li>
+            <li>IP login log of Above mention account from Account opening date to till date.</li>
+            <li>Any other account number of the account holder in your Branch/bank (account holder's Aadhar/PAN/Mobile number linked account numbers).</li>
+            <li>CCTV footage of the Last four ATM transactions.</li>
+            <li>Provide us the 2A Certificate of Bankers Book Evidence Act with the 65-B certificate of the Indian Evidence Act.</li>
+            <li>Kindly verify the account holder physically and share your report with us.</li>
+            <li>Kindly provide the available balance.</li>
+            <li>Mobile number and Email ID changing history (means how many times mobile no. and email ID change).</li>
+            <li>How many LEAS and Police agency mail you regarding bank account detail kindly their information with email id, mobile number, and complaint number details.</li>
+            <li>Any other important information you have.</li>
+        `;
+
+        // The ID is constructed here: notice-[BankName]-[NoticeNumber]
+        return `
+            <div class="notice" id="notice-${bankName.replace(/ /g, '-')}-${noticeNumber}">
+                <div class="editable-content" contenteditable="true">
+                    
+                    <div class="notice-header-container">
+                        ${logoImgTag}
+                        <div class="header-text" id="policeStationHeader-${noticeNumber}">
+                            ${formattedPoliceStationHeader}
+                        </div>
+                        ${logoImgTag}
+                    </div>
+                    
+
+                    <p style="text-align: right;"> Date: - ${noticeDate}</p>
+                    
+                    <h3 class="notice-header" style="text-decoration: underline; text-align: center;">NOTICE UNDER SECTION 94 OF B.N.S.S 2023</h3>
+                    
+                    <p><strong>TO,</strong><br>Nodal Officer<br><strong>${bankName.toUpperCase()}</strong></p>
+                    
+                    <p style="text-align: center;"><strong>SUBJECT: -</strong> Request for Information under Section 94 of BNSS 2023</p>
+                    
+                    <p style="text-align: center;"><strong>Ref. No.: -</strong> ${refPoliceStationName} Criminal Case Number ${caseNumber}</p>
+                    
+                    <p><strong>DEAR SIR,</strong></p>
+                    <p class="notice-body" style="text-indent: 40px;">I undersigned Police Inspector, ${policeStation}, would like to inform you that a complaint has been received regarding the following financial fraud of ${fraudAmount} rupees.</p>
+                    
+                    <p class="notice-body" style="text-indent: 40px;">Under the powers vested in me as a Police Officer under Section 94 of the Bharatiya Nagarik Suraksha Sanhita (BNSS), 2023, you are hereby directed to furnish the following details in connection with the below-mentioned transactions, which are suspected to be linked to fraudulent activities:</p>
+                    
+                    <p><strong>Transaction Details:</strong></p>
+                    <table border=1 >
+                        <thead>
+                            <tr>
+                                <th>No.</th>
+                                <th>Acknow. No.</th>
+                                <th>Account No. / (Wallet/PG/PA) Id</th>
+                                <th>Transaction ID / UTR Number</th>
+                                <th>Transaction Date & Time</th>
+                                <th>Transaction Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${tableRows}
+                        </tbody>
+                    </table>
+
+                    <p><strong>Required Information: -</strong></p>
+                    <ul class="notice-body">
+                        ${requiredInfoList}
+                    </ul>
+
+                    <p style="margin-top: 30px;" class="notice-body" id="note-start">
+                        <span style="font-weight: bold;">Note:</span> Please provide the bank manager's name, email id, and mobile number immediately. Send the details immediately what you have right now. For the remaining details, you can take your time and send them later.
+                    </p>
+
+                    <div class="notice-footer">
+                        <div class="footer-left">
+                             <p>Email: ${officerEmail}</p>
+                        </div>
+                        <div class="footer-right">
+                             <p><strong>${officerName}</strong></p>
+                             <p>Police Inspector</p>
+                             <p>${formattedPoliceStationFooter}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    // --- PDF Export Logic (Page Numbers Removed) ---
+    const { jsPDF } = window.jspdf;
+
+    async function exportToPdf(elementId, fileName) {
+        const element = document.getElementById(elementId).querySelector('.editable-content'); 
+        if (!element) return;
+        
+        element.style.borderColor = 'transparent';
+        statusMessage.innerHTML = `Generating PDF for ${fileName}...`;
+
+        const wasHidden = element.closest('.notice').classList.contains('hidden');
+        if (wasHidden) element.closest('.notice').classList.remove('hidden');
+
+        // Use scale: 3 for high-resolution PDF output
+        const canvas = await html2canvas(element, { scale: 3, logging: false }); 
+        const imgData = canvas.toDataURL('image/png');
+        const imgWidth = 210; // A4 width in mm
+        const pageHeight = 295; // A4 height in mm
+        const imgHeight = canvas.height * imgWidth / canvas.width;
+        let heightLeft = imgHeight;
+
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        let position = 0;
+        
+        // Add image to the first page
+        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+        heightLeft -= pageHeight;
+        
+
+        // Add remaining parts to new pages
+        while (heightLeft >= -1) { 
+            position = heightLeft - imgHeight;
+            pdf.addPage();
+            pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+            heightLeft -= pageHeight;
+        }
+
+        pdf.save(fileName);
+        element.style.borderColor = ''; 
+        
+        if (wasHidden) element.closest('.notice').classList.add('hidden');
+
+        statusMessage.innerHTML = `✅ PDF ${fileName} saved successfully!`;
+    }
+    
+    async function exportMultipleToPdf(elementIds, fileName) {
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        let isFirstPage = true;
+        statusMessage.innerHTML = `⏳ Generating multi-page PDF... This may take a moment.`;
+        
+        let contentInfos = [];
+
+        // 1. Capture all content as canvas objects
+        for (const elementId of elementIds) {
+            const noticeElement = document.getElementById(elementId);
+            const element = noticeElement ? noticeElement.querySelector('.editable-content') : null;
+            if (!element) continue;
+            
+            const wasHidden = noticeElement.classList.contains('hidden');
+            if (wasHidden) noticeElement.classList.remove('hidden');
+
+            element.style.borderColor = 'transparent';
+            const canvas = await html2canvas(element, { scale: 3, logging: false });
+            element.style.borderColor = ''; 
+            
+            if (wasHidden) noticeElement.classList.add('hidden');
+
+            const imgWidth = 210; 
+            const imgHeight = canvas.height * imgWidth / canvas.width;
+            
+            contentInfos.push({
+                canvas: canvas,
+                imgHeight: imgHeight,
+            });
+        }
+        
+        // 2. Add content to PDF without page numbers
+        for (const info of contentInfos) {
+            const canvas = info.canvas;
+            const imgHeight = info.imgHeight;
+            const pageHeight = 295; 
+            const imgWidth = 210;
+            
+            const imgData = canvas.toDataURL('image/png');
+            let heightLeft = imgHeight;
+            let position = 0;
+
+            if (!isFirstPage) {
+                pdf.addPage();
+            } else {
+                isFirstPage = false;
+            }
+
+            pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+            heightLeft -= pageHeight;
+
+            while (heightLeft >= -1) { 
+                position = heightLeft - imgHeight;
+                pdf.addPage();
+                pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+                heightLeft -= pageHeight;
+            }
+        }
+
+        pdf.save(fileName);
+        statusMessage.innerHTML = `✅ PDF ${fileName} saved successfully!`;
+    }
+    
+    function exportSelectedNotice() {
+        const visibleNotice = outputDiv.querySelector('.notice:not(.hidden)');
+
+        if (visibleNotice) {
+            const id = visibleNotice.id;
+            // Extract bank name from ID
+            const parts = id.split('-');
+            // bankName is between parts[1] and parts[parts.length - 2]
+            const bankName = parts.slice(1, -1).join('_') || 'Selected';
+            
+            exportToPdf(id, `${bankName}_Selected_Notice.pdf`);
+        } else {
+            statusMessage.innerHTML = '🚨 Error: No single notice is currently visible for export. Try selecting one from the "Show Notices" dropdown.';
+        }
+    }
+    
+    // --- Event Listeners for Export Buttons ---
+
+    // exportAllPdfBtn 
+    document.getElementById('exportAllPdfBtn').addEventListener('click', () => {
+        const elementIds = Array.from(outputDiv.querySelectorAll('.notice')).map(el => el.id);
+        if (elementIds.length > 0) {
+            const dateSuffix = getFormattedDate();
+            exportMultipleToPdf(elementIds, `All_Bank_Notices_${dateSuffix}.pdf`);
+        } else {
+            statusMessage.innerHTML = '🚨 Please generate notices first.';
+        }
+    });
+    
+    document.getElementById('exportSelectedPdfBtn').addEventListener('click', exportSelectedNotice);
+
+
+    // UPDATED: exportBankPdfBtn with Acknowledgment Number and Date
+    document.getElementById('exportBankPdfBtn').addEventListener('click', () => {
+        if (Object.keys(groupedNotices).length === 0) {
+            statusMessage.innerHTML = '🚨 Please generate notices first.';
+            return;
+        }
+
+        const dateSuffix = getFormattedDate();
+        const bankNames = Object.keys(groupedNotices);
+
+        bankNames.forEach((bankName, index) => {
+            const elementId = `notice-${bankName.replace(/ /g, '-')}-${index + 1}`; 
+            
+            // Get first Ack No. (from the first transaction for that bank)
+            const transactions = groupedNotices[bankName];
+            let ackNo = 'NoAck';
+            if (transactions.length > 0) {
+                // Ensure the value is converted to string and cleaned
+                ackNo = (transactions[0]['Acknowledgement No.'] || 'NoAck').toString().trim();
+            }
+            
+            // Clean names for safe file naming
+            const safeAckNo = ackNo.replace(/[^a-z0-9]/gi, '_');
+            const safeBankName = bankName.replace(/ /g, '_');
+            
+            // New File Name Format: [Acknowledgement No.]_[Bank Name]_Notice_[YYYY-MM-DD].pdf
+            const newFileName = `${safeAckNo}_${safeBankName}_Notice_${dateSuffix}.pdf`;
+            
+            exportToPdf(elementId, newFileName);
+        });
+    });
+    
+    // UPDATED: exportSeparatePdfBtn with Acknowledgment Number and Date
+    document.getElementById('exportSeparatePdfBtn').addEventListener('click', () => {
+        const noticeElements = Array.from(outputDiv.querySelectorAll('.notice'));
+        if (noticeElements.length === 0) {
+            statusMessage.innerHTML = '🚨 Please generate notices first.';
+            return;
+        }
+
+        const dateSuffix = getFormattedDate();
+
+        // Use the groupedNotices structure to match data with the element index
+        const bankNames = Object.keys(groupedNotices);
+
+        noticeElements.forEach((el, index) => {
+            const bankName = bankNames[index];
+            if (!bankName) return;
+
+            // Get first Ack No. (from the first transaction for that bank)
+            const transactions = groupedNotices[bankName];
+            let ackNo = 'NoAck';
+            if (transactions.length > 0) {
+                // Ensure the value is converted to string and cleaned
+                ackNo = (transactions[0]['Acknowledgement No.'] || 'NoAck').toString().trim();
+            }
+
+            // Clean names for safe file naming
+            const safeAckNo = ackNo.replace(/[^a-z0-9]/gi, '_');
+            const safeBankName = bankName.replace(/ /g, '_');
+            
+            // New File Name Format: [Acknowledgement No.]_[Bank Name]_Sep_[Index + 1]_[YYYY-MM-DD].pdf
+            const newFileName = `${safeAckNo}_${safeBankName}_Sep_${index + 1}_${dateSuffix}.pdf`;
+            
+            exportToPdf(el.id, newFileName);
+        });
+    });
+
+</script>
+
+</body>
+</html>

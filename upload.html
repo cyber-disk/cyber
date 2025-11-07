@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Upload & Preview</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+:root { --accent:#00eaff; --glass:rgba(255,255,255,0.06); }
+*{box-sizing:border-box}
+body{ margin:0; font-family:Inter,system-ui; background:linear-gradient(135deg,#0d1b2a,#1b263b); color:#fff; min-height:100vh; }
+nav{ display:flex; justify-content:space-between; align-items:center; padding:12px 20px; background:var(--glass); border-bottom:1px solid rgba(255,255,255,0.06); position:sticky; top:0; z-index:20 }
+.logo{ color:var(--accent); font-weight:700 }
+.nav-links{ display:flex; gap:14px }
+.nav-links a{ color:#fff; text-decoration:none; padding:6px 10px; border-radius:8px }
+.nav-links a.active, .nav-links a:hover{ color:#000; background:linear-gradient(90deg,#6f00ff,var(--accent)); }
+.menu-toggle{ display:none }
+@media(max-width:768px){ .nav-links{ display:none; position:absolute; right:0; top:56px; width:100%; background:rgba(0,0,0,0.8); flex-direction:column; } .menu-toggle{ display:block; cursor:pointer } .nav-links.show{ display:flex } }
+
+.container{ max-width:1000px; margin:30px auto; padding:20px; background:var(--glass); border-radius:14px; box-shadow:0 10px 30px rgba(0,0,0,0.5) }
+h1{ margin:0 0 10px; color:var(--accent) }
+p.lead{ margin:0 0 20px; color:rgba(255,255,255,0.8) }
+
+label{ display:block; font-weight:600; margin-top:12px; color:rgba(255,255,255,0.9) }
+input[type="text"], input[type="file"]{ width:100%; padding:10px 12px; border-radius:8px; border:none; background:rgba(255,255,255,0.03); color:#fff; margin-top:6px }
+input::file-selector-button{ background:var(--accent); color:#000; padding:8px 12px; border-radius:6px; border:none }
+
+.actions{ display:flex; gap:10px; margin-top:14px; flex-wrap:wrap }
+.btn{ padding:10px 16px; border-radius:10px; border:none; cursor:pointer; font-weight:700; color:#000; background:linear-gradient(90deg,#6f00ff,var(--accent)) }
+.btn.ghost{ background:transparent; color:#fff; border:1px solid rgba(255,255,255,0.08) }
+
+#tableContainer{ margin-top:16px; background:rgba(0,0,0,0.25); border-radius:10px; padding:8px; max-height:300px; overflow:auto }
+table{ width:100%; border-collapse:collapse; min-width:700px }
+th,td{ padding:8px 10px; border:1px solid rgba(255,255,255,0.06); text-align:left; color:#fff; font-size:0.9rem }
+th{ background:var(--accent); color:#000; position:sticky; top:0 }
+
+.message{ margin-top:12px; color:#8affb0; font-weight:700; text-align:center }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">Excel Data Uploader</div>
+  <div class="nav-links" id="navLinks">
+    <a href="index.html">Dashboard</a>
+    <a href="upload.html" class="active">Upload</a>
+    <a href="ifsc_fetcher.html">IFSC Fetcher</a>
+  </div>
+  <div class="menu-toggle" id="menuToggle">☰</div>
+</nav>
+
+<div class="container">
+  <h1>Upload Excel Data</h1>
+  <p class="lead">Upload your transaction file and save it under an Acknowledgement number.</p>
+
+  <label for="ackInput">Acknowledgement No</label>
+  <input id="ackInput" type="text" placeholder="e.g. ACK12345" />
+
+  <label for="fileInput">Excel file (.xlsx or .xls)</label>
+  <input id="fileInput" type="file" accept=".xlsx,.xls" />
+
+  <div class="actions">
+    <button id="readBtn" class="btn">Read & Preview</button>
+    <button id="saveBtn" class="btn" style="display:none">Save to localStorage</button>
+    <button id="clearBtn" class="btn ghost">Clear</button>
+  </div>
+
+  <div id="tableContainer"></div>
+  <div class="message" id="message"></div>
+</div>
+
+<script>
+const menuToggle=document.getElementById('menuToggle');
+const navLinks=document.getElementById('navLinks');
+menuToggle.addEventListener('click',()=>navLinks.classList.toggle('show'));
+
+const ackInput=document.getElementById("ackInput");
+const fileInput=document.getElementById("fileInput");
+const readBtn=document.getElementById("readBtn");
+const saveBtn=document.getElementById("saveBtn");
+const tableContainer=document.getElementById("tableContainer");
+const message=document.getElementById("message");
+
+let excelData=[];
+
+// escape html
+function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+// read excel
+readBtn.addEventListener("click",()=>{
+  const ack=ackInput.value.trim();
+  if(!ack){alert("Enter Ack No."); return;}
+  const file=fileInput.files[0];
+  if(!file){alert("Upload file"); return;}
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const data=new Uint8Array(e.target.result);
+      const wb=XLSX.read(data,{type:"array"});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      excelData=XLSX.utils.sheet_to_json(ws,{defval:""});
+      if(!excelData.length){alert("No data"); return;}
+      renderTable(excelData);
+      saveBtn.style.display="block";
+      message.textContent=`Loaded ${excelData.length} rows`;
+    }catch(err){alert("Error: "+err.message);}
+  };
+  reader.readAsArrayBuffer(file);
+});
+
+// render table preview
+function renderTable(data){
+  const headers=Object.keys(data[0]);
+  let html="<table><thead><tr>";
+  headers.forEach(h=>html+=`<th>${escapeHtml(h)}</th>`);
+  html+="</tr></thead><tbody>";
+  // Show only a limited number of rows for preview
+  data.slice(0,100).forEach(r=>{
+    html+="<tr>";
+    headers.forEach(h=>html+=`<td>${escapeHtml(r[h])}</td>`);
+    html+="</tr>";
+  });
+  html+="</tbody></table>";
+  tableContainer.innerHTML=html;
+}
+
+// save
+saveBtn.addEventListener('click',()=>{
+  const ack=ackInput.value.trim();
+  if(!ack||!excelData.length){alert("Missing Ack or data");return;}
+  localStorage.setItem(`excelData_${ack}`,JSON.stringify(excelData));
+  message.textContent=`Saved: excelData_${ack}. Go to Dashboard to view/manage.`;
+  excelData=[];
+  tableContainer.innerHTML="";
+  saveBtn.style.display="none";
+  ackInput.value='';
+  fileInput.value='';
+});
+
+// clear
+document.getElementById("clearBtn").addEventListener('click',()=>{
+  excelData=[];
+  tableContainer.innerHTML='';
+  saveBtn.style.display="none";
+  message.textContent='';
+  ackInput.value='';
+  fileInput.value='';
+});
+</script>
+</body>
+</html>
